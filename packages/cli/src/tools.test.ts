@@ -73,6 +73,8 @@ async function serve() {
     const url = new URL(request.url ?? "", "http://127.0.0.1");
     let answer: unknown = { name: "planner" };
     if (url.pathname.endsWith("/projects")) answer = [{ id: SHOP, name: "s" }];
+    if (url.pathname === `/api/local/projects/${SHOP}/folder`)
+      answer = { folder: repo };
     if (url.pathname.endsWith("/may-edit")) {
       const allowed = approved.includes(
         url.searchParams.get("projectId") ?? "",

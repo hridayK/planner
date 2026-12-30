@@ -77,7 +77,14 @@ connection, unless you changed it yourself. A `PLANNER_TOKEN` from an older
 version is not used any more, so you can delete it from your `.env` file.
 
 To see what is set up and how to fix the rest, run `planner doctor` in your
-repository. It changes nothing.
+repository. It checks the Git branch and whether the running server saves plans
+to this checkout. If it points to another folder, check which checkout you want
+to use before running `planner init` there.
+
+To require a particular setup, run `planner doctor --for codex` or pass a list
+such as `--for claude,codex`. A missing required tool or a problem marked
+**Fix** gives exit code 1. The command leaves your files alone. Review project
+and hook trust in Codex itself.
 
 #### Codex, OpenCode and other tools
 
@@ -105,7 +112,7 @@ that was tried:
 | --- | --- | --- |
 | Claude Code | `Edit`, `Write` and `NotebookEdit` | In daily use |
 | OpenCode 2.6.7 | `edit`, `write` and `patch`, also from a subagent | In real sessions on Windows, most of them with a scripted model |
-| Codex | `apply_patch` | **Not yet in a real session.** Only the hook command was run, with the input that the Codex documentation and source describe |
+| Codex CLI 0.180.0 | `apply_patch` | In real sessions on macOS with a test repository. The hook blocked the patch before approval and let it through after approval |
 | Other tools | None. They only get instructions | Not tried |
 
 **To check commits as well**, add `--commit-check`. It adds a Git pre-commit hook,
@@ -234,7 +241,7 @@ itself. The job uses Node 26 from this step on.
 | Problem | What to do |
 | --- | --- |
 | Your coding tool has no `planner` tools | Run `planner doctor` in your repository, fix what it names, then start a new session. In Claude Code you can also connect again with `/mcp` |
-| Codex edits without a plan | Type `/hooks` in Codex and trust the planner hook. Codex asks again when the hook changes |
+| Codex edits without a plan | Compare `.codex/hooks.json` with `planner hook codex --config`, then use `/hooks` in Codex to review and trust the planner hook. Codex asks again when the hook changes |
 | Every edit is refused because the `planner` command was not found | Put `planner` in your `PATH`, as in step 2, and start the coding tool from a new terminal |
 | A `planner` tool says that the planner is not running | Run `pnpm start` and ask again. You do not need to connect again |
 | Every edit asks for permission, because the planner is not running | Run `pnpm start` |

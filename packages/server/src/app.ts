@@ -49,6 +49,7 @@ import {
   connectFolder,
   describeRepository,
   exportPlan,
+  folderOf,
   tracePlan,
 } from "./repository.ts";
 import type { Signer } from "./signing.ts";
@@ -135,6 +136,12 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
   app.post("/api/local/projects", async (c) => {
     const { name, id } = await read(c, requests.newProject);
     return c.json(await createProject(db, person, name, id), 201);
+  });
+
+  // agent.DOCTOR.1 — a connected project may point at a different checkout.
+  app.get("/api/local/projects/:id/folder", async (c) => {
+    const project = await getProject(db, idOf(c, "project"));
+    return c.json({ folder: await folderOf(db, project.id) });
   });
 
   app.put("/api/local/projects/:id/folder", async (c) => {

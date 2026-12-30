@@ -1,9 +1,8 @@
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { PRODUCT_NAME } from "@planner/schema/product";
-import { codexHook } from "./codex.ts";
-import { readIfThere } from "./repository.ts";
+import { codexGroup } from "./codex.ts";
+import { readIfThere, readSetting } from "./repository.ts";
 import {
   editJson,
   editSection,
@@ -52,8 +51,8 @@ async function skillFile(root: string, folder: ".claude" | ".agents") {
   const at = (name: string) => `${name}/skills/${SKILL}`;
   const other = folder === ".claude" ? ".agents" : ".claude";
   const [own, copy, ours] = await Promise.all([
-    readIfThere(join(root, at(folder))),
-    readIfThere(join(root, at(other))),
+    readSetting(root, at(folder)),
+    readSetting(root, at(other)),
     shipped(`skills/${SKILL}`),
   ]);
   const differ = [
@@ -106,12 +105,15 @@ function withServer(json: Json): Json {
   return { ...json, mcpServers: { ...servers, [PRODUCT_NAME]: connection } };
 }
 
-type Group = { hooks?: { args?: unknown; command?: unknown }[] };
+type Group = {
+  matcher?: unknown;
+  hooks?: { args?: unknown; command?: unknown }[];
+};
 
 /** Adds a hook before edits, or corrects the one this program made earlier. */
 const withHook =
   (
-    group: Json,
+    group: Group,
     isOurs: (hook: { args?: unknown; command?: unknown }) => boolean,
   ) =>
   (json: Json): Json => {
@@ -119,8 +121,23 @@ const withHook =
     const groups = (hooks.PreToolUse ?? []) as Group[];
     if (!Array.isArray(groups)) throw new Error('"PreToolUse" is not a list');
     const at = groups.findIndex((one) => one?.hooks?.some?.(isOurs));
-    const PreToolUse =
-      at < 0 ? [...groups, group] : groups.with(at, group as Group);
+    const current = groups[at];
+    let next = group;
+    // Only replace our handler. The group can include other commands.
+    if (current?.hooks) {
+      if (current.matcher !== group.matcher && current.hooks.length > 1) {
+        throw new Error("another hook shares a different matcher");
+      }
+      const installed = group.hooks ?? [];
+      next = {
+        ...current,
+        ...group,
+        hooks: current.hooks.flatMap((hook) =>
+          isOurs(hook) ? installed : [hook],
+        ),
+      };
+    }
+    const PreToolUse = at < 0 ? [...groups, next] : groups.with(at, next);
     return { ...json, hooks: { ...hooks, PreToolUse } };
   };
 
@@ -131,8 +148,8 @@ const claude: Tool = {
     const file = ".mcp.json";
     const settings = ".claude/settings.local.json";
     const [mcp, hook, skill] = await Promise.all([
-      readIfThere(join(root, file)),
-      readIfThere(join(root, settings)),
+      readSetting(root, file),
+      readSetting(root, settings),
       skillFile(root, ".claude"),
     ]);
     const editMcp = () => editJson(mcp, file, withServer);
@@ -191,13 +208,13 @@ const codex: Tool = {
     const file = ".codex/config.toml";
     const hooks = ".codex/hooks.json";
     const [config, hook, skill] = await Promise.all([
-      readIfThere(join(root, file)),
-      readIfThere(join(root, hooks)),
+      readSetting(root, file),
+      readSetting(root, hooks),
       skillFile(root, ".agents"),
     ]);
-    const group = { matcher: "apply_patch", hooks: [codexHook] };
     const isOurs = ({ command }: { command?: unknown }) =>
-      String(command).startsWith(`${PRODUCT_NAME} hook codex`);
+      command === `${PRODUCT_NAME} hook codex` ||
+      String(command).startsWith(`${PRODUCT_NAME} hook codex || echo `);
     return [
       {
         part: "connection",
@@ -213,7 +230,7 @@ const codex: Tool = {
         part: "hook",
         file: hooks,
         before: hook,
-        edit: () => editJson(hook, hooks, withHook(group, isOurs)),
+        edit: () => editJson(hook, hooks, withHook(codexGroup, isOurs)),
       },
       skill,
     ];
@@ -235,8 +252,8 @@ const opencode: Tool = {
     ];
     const pluginFile = `.opencode/plugins/${PRODUCT_NAME}.js`;
     const [configs, own, ours, skill] = await Promise.all([
-      Promise.all(names.map((name) => readIfThere(join(root, name)))),
-      readIfThere(join(root, pluginFile)),
+      Promise.all(names.map((name) => readSetting(root, name))),
+      readSetting(root, pluginFile),
       shipped(`opencode/${PRODUCT_NAME}.js`),
       skillFile(root, ".agents"),
     ]);
@@ -326,7 +343,7 @@ const other: Tool = {
   async files(root) {
     const file = "AGENTS.md";
     const [before, skill] = await Promise.all([
-      readIfThere(join(root, file)),
+      readSetting(root, file),
       skillFile(root, ".agents"),
     ]);
     return [

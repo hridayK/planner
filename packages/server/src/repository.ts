@@ -68,7 +68,7 @@ export function connectFolder(
   });
 }
 
-async function folderOf(db: Database, projectId: string) {
+export async function folderOf(db: Database, projectId: string) {
   const [found] = await db
     .select({ folder: repositories.folder })
     .from(repositories)

@@ -105,9 +105,14 @@ program
 program
   .command("doctor [folder]")
   .description("Say what is set up for each coding tool, and how to fix it.")
-  .action(async (folder = ".") => {
+  .option(
+    "--for <tools>",
+    "require the selected coding tools, such as claude,codex",
+    toTools,
+  )
+  .action(async (folder = ".", options: { for?: ToolId[] }) => {
     const { doctor } = await import("./doctor.ts");
-    const { healthy, said } = await doctor(folder);
+    const { healthy, said } = await doctor(folder, options.for);
     for (const line of said) console.log(line);
     if (!healthy) process.exitCode = 1;
   });
@@ -170,8 +175,18 @@ hook
 hook
   .command("codex")
   .description("Decide on a patch by Codex, given on standard input.")
-  .action(async () => {
-    const { beforePatch } = await import("./codex.ts");
+  .option(
+    "--config",
+    "Print the Codex hook configuration without reading a patch.",
+  )
+  .action(async ({ config }: { config?: boolean }) => {
+    const { beforePatch, codexGroup } = await import("./codex.ts");
+    if (config) {
+      console.log(
+        JSON.stringify({ hooks: { PreToolUse: [codexGroup] } }, null, 2),
+      );
+      return;
+    }
     const answer = await beforePatch(await text(process.stdin));
     if (answer) console.log(answer);
   });

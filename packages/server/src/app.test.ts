@@ -357,6 +357,20 @@ test("agent.LOCAL.3: the planner's own programs need the secret", async () => {
   }
 });
 
+test("agent.DOCTOR.1: the local folder check never registers or moves a project", async () => {
+  const { project } = await setUp();
+  const path = `/api/local/projects/${project}/folder`;
+  const read = () => send("GET", path, undefined, local);
+  expect(await read()).toMatchObject({ status: 200, body: { folder: null } });
+  await connectFolder(db, me, project, folder);
+  const before = await db.select().from(auditEvents);
+  expect(await read()).toMatchObject({ status: 200, body: { folder } });
+  expect((await send("GET", path)).status).toBe(403);
+  const missing = `/api/local/projects/${crypto.randomUUID()}/folder`;
+  expect((await send("GET", missing, undefined, local)).status).toBe(404);
+  expect(await db.select().from(auditEvents)).toHaveLength(before.length);
+});
+
 test("agent.LOCAL.3: another website cannot show the planner page inside its own", async () => {
   const { headers } = await send("GET", "/api/projects");
   expect(headers.get("content-security-policy")).toBe("frame-ancestors 'none'");
