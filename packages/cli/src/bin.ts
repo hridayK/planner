@@ -154,6 +154,17 @@ program
     serveAgent(findPlanner);
   });
 
+// proof.SAVE.1, proof.SAVE.2
+program
+  .command("tests <reports...>")
+  .description("Save the results of JUnit reports for the steps they name.")
+  .action(async (reports: string[]) => {
+    const { saveTests } = await import("./tests.ts");
+    const { said, complete } = await saveTests(reports);
+    for (const line of said) console.log(line);
+    if (!complete) process.exitCode = 1;
+  });
+
 const hook = program
   .command("hook")
   .description("What coding tools and Git run on their own.");

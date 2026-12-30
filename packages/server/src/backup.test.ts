@@ -22,6 +22,7 @@ import { addTerm, listSuggestions, suggestTerm } from "./glossary.ts";
 import { approveRevision, getPlan, importPlan, submitDraft } from "./plans.ts";
 import { createProject, localPerson } from "./projects.ts";
 import { KEY_FILE, openSigner } from "./signing.ts";
+import { testResults } from "./tables.ts";
 import { declarePatch, startPlan } from "./work.ts";
 
 const parsed = parsePlanFile(example);
@@ -57,6 +58,13 @@ beforeAll(async () => {
   const place = { projectId, branch: "main" };
   await startPlan(db, me, { ...place, feature, title: "T" });
   await declarePatch(db, me, { ...place, commit: "none", reason: "Typo" });
+  await db.insert(testResults).values({
+    projectId,
+    step: "notifications.ACCESS.1",
+    tests: [{ name: "It works", outcome: "passed" }],
+    fingerprints: ["f"],
+    ranAt: new Date(),
+  });
   saved = parseBackup(JSON.stringify(await readBackup(db)));
 });
 afterAll(async () => {
@@ -64,7 +72,7 @@ afterAll(async () => {
   await rm(folder, { recursive: true, force: true, maxRetries: 5 });
 });
 
-test("backup.DATA.1: a restore gives identical records, and approvals still verify", async () => {
+test("backup.DATA.1, proof.KEEP.1: a restore gives identical records, and approvals still verify", async () => {
   // A new table must be filled above, or left out on purpose.
   const empty = Object.keys(saved.tables).filter(
     (name) => saved.tables[name]?.length === 0,
@@ -109,11 +117,33 @@ test("backup.DATA.1: a restore gives identical records, and approvals still veri
   );
 });
 
+/** How many migrations there were before test results were saved. */
+const WITHOUT_RESULTS = 13;
+
+test("proof.KEEP.2: a backup from before test results keeps every plan and approval", async () => {
+  const { test_results: _, ...tables } = saved.tables;
+  const old = { ...saved, migrations: WITHOUT_RESULTS, tables };
+  const target = join(folder, "without-results");
+  await restoreFolder(target, parseBackup(JSON.stringify(old)));
+  const restored = await openDatabase(target);
+  try {
+    expect((await readBackup(restored.db)).tables).toEqual({
+      ...tables,
+      test_results: [],
+    });
+    // An approval is only listed when its signature still fits.
+    const plan = await getPlan(restored.db, planId);
+    expect(plan.revisions[0]?.approvals).toHaveLength(1);
+  } finally {
+    await restored.close();
+  }
+});
+
 /** How many migrations there were when agents had tokens and browsers signed in. */
 const WITH_TOKENS = 12;
 
 test("agent.CONNECT.5, agent.LOCAL.4: a backup from when agents had tokens keeps every author", async () => {
-  const { agents = [], ...tables } = saved.tables;
+  const { agents = [], test_results: _, ...tables } = saved.tables;
   const old = {
     ...saved,
     migrations: WITH_TOKENS,
@@ -132,7 +162,7 @@ test("agent.CONNECT.5, agent.LOCAL.4: a backup from when agents had tokens keeps
   const restored = await openDatabase(target);
   try {
     const now = await readBackup(restored.db);
-    expect(now.tables).toEqual(saved.tables);
+    expect(now.tables).toEqual({ ...tables, agents, test_results: [] });
     expect(JSON.stringify(now)).not.toContain("hash-of-a-token");
     const plan = await getPlan(restored.db, planId);
     expect(plan.threads[0]?.comments.map(({ author }) => author)).toEqual([

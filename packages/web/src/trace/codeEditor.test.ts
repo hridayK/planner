@@ -30,6 +30,8 @@ const traceOf = (
       fingerprints: [],
       places,
       tests: [],
+      savedAt: null,
+      outdated: false,
       canAccept: true,
     },
   },

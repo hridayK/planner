@@ -464,7 +464,39 @@ async function withRepository(at: { project: string; plan: string }) {
   return root;
 }
 
+/** A report that is surely newer than the code. */
+const ranLater = {
+  writtenAt: "2100-01-01T00:00:00.000Z",
+  tests: [{ name: `${STEP}: works`, outcome: "passed", ids: [STEP] }],
+};
+
+test("proof.SAVE.5: only the planner's own programs can save test results", async () => {
+  const at = await setUp();
+  const { draft } = await at.view();
+  const { version } = draft;
+  const path = `/api/plans/${at.plan}/revisions`;
+  const { id } = (await send("POST", path, { version })).body;
+  await approveRevision(db, me, signer, id);
+  const body = { folder: await withRepository(at), reports: [ranLater] };
+  const save = (headers: Headers, ran: object = body) =>
+    send("PUT", `/api/local/projects/${at.project}/tests`, ran, headers);
+  const tests = async () => (await tracePlan(db, at.plan)).steps[STEP]?.tests;
+  for (const headers of [
+    {},
+    page,
+    { "x-planner-secret": "wrong" },
+    { ...local, origin: "https://example.com" },
+  ]) {
+    expect((await save(headers)).status).toBe(403);
+  }
+  expect((await save(local, { ...body, reports: [] })).status).toBe(400);
+  expect(await tests()).toEqual([]);
+  expect((await save(local)).body).toEqual({ saved: [STEP], changed: [] });
+  expect(await tests()).toHaveLength(1);
+});
+
 type SetUp = Awaited<ReturnType<typeof setUp>> & {
+  root: string;
   draft: PlanView["draft"];
   revision: string;
   thread: string;
@@ -601,6 +633,12 @@ const writes: Record<
     body: () => ({ folder: "/somewhere" }),
     headers: local,
   },
+  "PUT /api/local/projects/:id/tests": {
+    action: "tests.save",
+    path: ({ project }) => `/api/local/projects/${project}/tests`,
+    body: ({ root }) => ({ folder: root, reports: [ranLater] }),
+    headers: local,
+  },
   "POST /api/suggestions/:id/accept": {
     action: "glossary.add",
     path: ({ suggestion }) => `/api/suggestions/${suggestion}/accept`,
@@ -643,9 +681,10 @@ describe("server.STORE.3: every write route records one event", () => {
       `/api/projects/${at.project}/glossary`,
       queue,
     );
-    if (/export|accept$/.test(route) && route.includes("/plans/")) {
+    let root = "";
+    if (/plans.*(export|accept)$|tests$/.test(route)) {
       await approveRevision(db, me, signer, revision);
-      await withRepository(at);
+      root = await withRepository(at);
     }
     if (route.endsWith("/answer")) await allowChat(db, me, at.project, true);
     const trace = await tracePlan(db, at.plan);
@@ -657,6 +696,7 @@ describe("server.STORE.3: every write route records one event", () => {
     );
     const all = {
       ...at,
+      root,
       draft,
       revision,
       thread: started.body.id,

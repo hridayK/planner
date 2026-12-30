@@ -1,0 +1,221 @@
+# Written by planner and signed. Changing it breaks the signature.
+format: planner-plan
+version: 1
+revision: 2
+contentHash: 354cbab9e5c931b72278f1f837e0226416aacfd79721e752d902288bc8cd6558
+approvals:
+  - approver: 9b947bc0-5c33-4cc7-b021-6f225b848e7e
+    approvedAt: 2026-12-30T19:19:15.620Z
+    signature: M4jZ6/dJsmrc27NE3K5RMutDbgplDEnfs+CXKJYemtZQQJ72+eS8fitQfF0DjYaPmVMYpj+skrUp6ejGurVTCA==
+    key: 5e4cea3169ee81a9
+plan:
+  schemaVersion: 1
+  project: 0d1bec48-ed19-4570-b978-cf24793b334d
+  feature: proof
+  title: Test plan, and remembering which steps are tested
+  summary: Each step of a plan can say how it will be tested, and a new Test plan view shows this beside the tests that exist and their results, so a person sees at a glance what is still missing. One command saves test results in the planner's own database, so nothing has to be listed in planner.json and a partial test run no longer hides earlier results. A result counts only for the code it was saved with, so changed code has to be tested again.
+  nodes:
+    - id: tests-command
+      type: other
+      title: planner tests
+      description: A new command that is run after the tests. It reads the test reports (files in the JUnit format, which most test tools can write) and sends the results that name a step to the running planner.
+      group: Command line
+    - id: results-server
+      type: api
+      title: Saving results
+      description: Part of the planner server. It takes the results from the command, adds a mark (fingerprint) of the code that each step has at that moment, and saves both.
+      group: Server
+    - id: results-table
+      type: database
+      title: Test results
+      description: A new table in the planner's database. It holds, for each step of a project, the names and outcomes of its tests, when they ran, and the fingerprint of the code.
+      group: Server
+    - id: step-states
+      type: other
+      title: Step states
+      description: "Works out how far each step is: Planned, Tagged, Tested, Accepted or Needs review. It already exists, and will also use the saved results."
+      group: Server
+    - id: test-notes
+      type: other
+      title: Test notes in the plan
+      description: "A new, optional text on each step that says how to test it: what to do, what should happen, and whether an automatic test or a person does it. It is part of the plan, so it is reviewed, approved and saved with it."
+      group: Server
+    - id: test-plan-view
+      type: ui
+      title: Test plan view
+      description: A new view of a plan. It lists every step under its part, with how to test it, the tests that exist, their results, and what is still missing.
+      group: Browser
+    - id: plan-page
+      type: ui
+      title: Plan page
+      description: Shows the state of each step, and on each part how many of its steps are done.
+      group: Browser
+    - id: skill
+      type: other
+      title: Shared skill
+      description: The instructions for coding agents. They will say to write how each step is tested, and to run the new command after the tests.
+      group: Command line
+  links:
+    - id: l1
+      from: skill
+      to: tests-command
+      label: tells the agent to run it after the tests
+    - id: l2
+      from: tests-command
+      to: results-server
+      label: sends the results of tests that name a step
+    - id: l3
+      from: results-server
+      to: results-table
+      label: saves results with the fingerprint of the code
+    - id: l4
+      from: step-states
+      to: results-table
+      label: reads the saved results
+    - id: l5
+      from: plan-page
+      to: step-states
+      label: asks how far each step is
+    - id: l6
+      from: skill
+      to: test-notes
+      label: tells the agent to write one for each step
+    - id: l7
+      from: test-plan-view
+      to: test-notes
+      label: shows how each step is tested
+    - id: l8
+      from: test-plan-view
+      to: step-states
+      label: asks for the tests and results of each step
+    - id: l9
+      from: plan-page
+      to: test-plan-view
+      label: opens it
+  steps:
+    - id: proof.SAVE.1
+      nodeId: tests-command
+      text: planner tests followed by one or more report files saves the results in the running planner, and says how many steps they cover. Nothing has to be in planner.json.
+      retired: false
+    - id: proof.SAVE.2
+      nodeId: tests-command
+      text: When the planner is not running, a file is missing, or a file is not a test report, the command says so, fails and saves nothing.
+      retired: false
+    - id: proof.SAVE.3
+      nodeId: results-server
+      text: New results replace the saved results of the steps they name, and leave all other steps as they were. A partial test run therefore keeps earlier results.
+      retired: false
+    - id: proof.SAVE.4
+      nodeId: results-server
+      text: A step whose code file changed after the report was written is not saved, and the command names it and says to run the tests again.
+      retired: false
+    - id: proof.SAVE.5
+      nodeId: results-server
+      text: Only the planner's own programs can save results. A request from a website, or without the planner's secret, is refused and changes nothing.
+      retired: false
+    - id: proof.KEEP.1
+      nodeId: results-table
+      text: Saved results are still there after the planner restarts and after the report files are deleted, and they are part of a backup.
+      retired: false
+    - id: proof.KEEP.2
+      nodeId: results-table
+      text: Updating adds the table and changes no plan, approval or accepted step. A backup made before the update can still be restored.
+      retired: false
+    - id: proof.STATE.1
+      nodeId: step-states
+      text: A step is Tested when it has code, a saved result passed and none failed. When the code of the step changes in more than spacing or comments, it goes back to Tagged until new results are saved.
+      retired: false
+    - id: proof.STATE.2
+      nodeId: step-states
+      text: A saved result does not count when no test in the code names the step any more.
+      retired: false
+    - id: proof.STATE.3
+      nodeId: step-states
+      text: Report files listed in planner.json keep working. When a step has both a saved result and one in such a file, the newer one counts.
+      retired: false
+    - id: proof.NOTE.1
+      nodeId: test-notes
+      text: A step can have a test note that says how to test it, and whether an automatic test or a person does it. An agent can send it with the plan, and a person can write or change it on the canvas.
+      retired: false
+    - id: proof.NOTE.2
+      nodeId: test-notes
+      text: "A test note is part of the plan: changing it makes a new revision that has to be approved, and it appears in Compare, in the plan as text and in the saved plan file."
+      retired: false
+    - id: proof.NOTE.3
+      nodeId: test-notes
+      text: Plans without test notes work as before, and approvals made before the update can still be checked.
+      retired: false
+    - id: proof.VIEW.1
+      nodeId: test-plan-view
+      text: The Test plan view lists every step under its part, with its test note, the names and results of its tests, and its state. Choosing a step shows it on the canvas.
+      retired: false
+    - id: proof.VIEW.2
+      nodeId: test-plan-view
+      text: "The view says how many steps are tested or accepted, and can show only the steps that still miss something: no test note, no test, or a failing test."
+      retired: false
+    - id: proof.VIEW.3
+      nodeId: test-plan-view
+      text: A step that a person tests by hand is marked as such, and counts as done only when a person accepts it.
+      retired: false
+    - id: proof.VIEW.4
+      nodeId: test-plan-view
+      text: The view works with the keyboard alone and in a window 320 pixels wide.
+      retired: false
+    - id: proof.SHOW.1
+      nodeId: plan-page
+      text: A part on the canvas says how many of its steps are "tested or accepted" instead of "proven".
+      retired: false
+    - id: proof.SHOW.2
+      nodeId: plan-page
+      text: The details of a step list its saved tests with their outcome and when they were saved.
+      retired: false
+    - id: proof.SKILL.1
+      nodeId: skill
+      text: The skill and the README say to run planner tests with the report files after the tests, before saying that the work is done.
+      retired: false
+    - id: proof.SKILL.2
+      nodeId: skill
+      text: The skill says to write a test note for every step, covering failures too, and to build the tests from these notes.
+      retired: false
+  decisions:
+    - id: test-plan-in-plan
+      choice: The test plan is part of each plan, as a note on every step, and not in planner.json.
+      reason: planner.json is one file for the whole repository and only names the project. A note on the step is reviewed and approved together with what it tests, and is saved in the repository in the plan's own file, so other people and agents can follow it.
+      rejected:
+        - option: Put the test plan in planner.json
+          why: The tests of all features would be in one file, apart from their steps, and nobody would approve them.
+        - option: Show only the tests that exist, without notes
+          why: It shows what was tested, but does not guide anyone to what should be tested.
+    - id: save-results-not-verdict
+      choice: The database stores the test results and a fingerprint of the code, not a fixed yes or no for each step.
+      reason: A stored yes would stay after someone changed the code, and the page would then show a step as tested when it is not. With the fingerprint, the planner can tell that the result belongs to older code.
+      rejected:
+        - option: Store only whether a step is proven
+          why: It goes wrong as soon as the code changes, and nobody would notice.
+    - id: separate-command
+      choice: A new command, planner tests, saves the results.
+      reason: The results still start as files, because the test tool writes them. Something has to hand them over once, and a command needs no setting in the repository.
+      rejected:
+        - option: Let planner check save them too
+          why: The check is meant to work from the repository alone, without a running planner, as on GitHub.
+        - option: Store the paths of the reports in the database and read them each time
+          why: A partial test run or a deleted file would still hide earlier results.
+    - id: github-unchanged
+      choice: The check on GitHub keeps reading report files and does not use the database.
+      reason: GitHub cannot reach the database on this computer. The results there come from the tests that GitHub ran itself.
+      rejected:
+        - option: Write the saved results into the repository for GitHub
+          why: A pull request could then claim that tests passed without running them.
+    - id: trust
+      choice: Saved results are a help for the person, not a proof against cheating.
+      reason: An agent that can run the command could also hand it a made-up report. That is already so for the report files today. Accepting a step stays something only a person can do.
+      rejected:
+        - option: Let the planner run the tests itself
+          why: It would have to know and run commands from every repository.
+    - id: keep-setting
+      choice: The testReports setting in planner.json stays, but nobody needs it.
+      reason: Repositories that use it should not break.
+      rejected:
+        - option: Remove the setting
+          why: The planner check also uses it when no report is named.
+  layout: {}

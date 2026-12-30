@@ -1,4 +1,4 @@
-import type { Plan, PlanLink, PlanNode } from "@planner/schema";
+import type { Plan, PlanLink, PlanNode, TestNote } from "@planner/schema";
 import { type Point, positionsOf } from "../canvas/layout.ts";
 
 // Each function returns a new, valid plan and leaves the old one untouched,
@@ -117,6 +117,25 @@ export function updateStep(plan: Plan, id: string, text: string): Plan {
     steps: plan.steps.map((step) =>
       step.id === id ? { ...step, text } : step,
     ),
+  };
+}
+
+// proof.NOTE.1
+/** Says how a step is tested. Without words, the step has no note at all. */
+export function updateTestNote(
+  plan: Plan,
+  id: string,
+  changes: Partial<TestNote>,
+): Plan {
+  return {
+    ...plan,
+    steps: plan.steps.map((step) => {
+      if (step.id !== id) return step;
+      const { test, ...rest } = step;
+      const note = { how: "", by: "test" as const, ...test, ...changes };
+      const how = note.how.trim();
+      return how ? { ...rest, test: { ...note, how } } : rest;
+    }),
   };
 }
 

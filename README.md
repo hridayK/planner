@@ -199,12 +199,24 @@ that is not in the list, look up the link that opens a file at a line, and enter
 it with `{path}` and `{line}` in it. Code only opens on the computer that runs the
 planner.
 
-To see Tested, set up your tests to write a JUnit report, and add its path to
-`planner.json`. Keep the project ID that is already there:
+To see Tested, set up your tests to write a JUnit report. After the tests, run this
+in your repository, with every report. Claude Code does it on its own when your
+repository has the newest skill:
 
-```json
-{ "project": "...", "testReports": ["reports/junit.xml"] }
+```sh
+planner tests reports/junit.xml
 ```
+
+The planner keeps these results, so the report is not needed any more. They count
+only for the code they were saved with. When the code of a step changes, run the
+tests and this command again. Reports listed under `testReports` in `planner.json`
+are still read too, and the newer result counts.
+
+**To see what is still missing**, open the **⋯** menu and choose **Test plan**. It
+lists every step with how to test it, its tests and their results. A step that a
+person tests counts as done only when you accept it. To change how a step is
+tested, select it on the canvas. This is part of the plan, so it needs your
+approval again.
 
 ### 7. Check that nothing was missed
 
@@ -241,7 +253,7 @@ itself. The job uses Node 26 from this step on.
 | Edits are refused | Approve the newest version of the plan |
 | The canvas does not show a new version | Reload the page |
 | All steps stay Planned | Run `init` again while the server runs, and check that the code has the step IDs in comments |
-| Steps stay Tagged | Run your tests, and check `testReports` in `planner.json` |
+| Steps stay Tagged | Run your tests, then `planner tests` with their report files |
 | The plan is approved but not saved | Press **Save to repository** |
 
 ### What it does not protect against

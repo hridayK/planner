@@ -41,6 +41,24 @@ export const connectFolder = (
   folder: string,
 ) => askLocally(baseURL, `/projects/${projectId}/folder`, { folder }, "PUT");
 
+/** Saves how the tests of some steps went, as "planner tests" does. */
+export const saveResults = (
+  baseURL: string,
+  projectId: string,
+  folder: string,
+  outcomes: Record<string, "passed" | "failed">,
+) => {
+  const tests = Object.entries(outcomes).map(([id, outcome]) => ({
+    name: `${id}: works`,
+    outcome,
+    ids: [id],
+  }));
+  // A little later than now, so it is surely newer than the code.
+  const writtenAt = new Date(Date.now() + 5000).toISOString();
+  const body = { folder, reports: [{ writtenAt, tests }] };
+  return askLocally(baseURL, `/projects/${projectId}/tests`, body, "PUT");
+};
+
 /** Calls a planner tool as Claude Code, through "planner mcp". */
 export async function callTool(baseURL: string, name: string, input: object) {
   const response = await fetch(`${baseURL}/mcp`, {

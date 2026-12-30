@@ -1,5 +1,6 @@
 import {
   type Change,
+  isDone,
   NODE_LABELS,
   type PlanNode,
   type PlanStep,
@@ -38,19 +39,23 @@ export function stepCount(count: number): string {
   return count === 1 ? "1 step" : `${count} steps`;
 }
 
-/** How many steps are proven, or how many there are when that is not known. */
-function progress(count: number, states: (StepState | undefined)[]): string {
-  if (count === 0 || !states.some(Boolean)) return stepCount(count);
-  const done = states.filter((one) => one === "tested" || one === "accepted");
-  const again = states.filter((one) => one === "needs-review").length;
-  return `${done.length} of ${count} proven${again ? ` · ${again} to review` : ""}`;
+// proof.SHOW.1
+/** How many steps are done, or how many there are when that is not known. */
+function progress(
+  steps: PlanStep[],
+  states: Record<string, StepState | undefined>,
+): string {
+  const known = steps.some(({ id }) => states[id]);
+  if (!known) return stepCount(steps.length);
+  const done = steps.filter((step) => isDone(step, states[step.id])).length;
+  const again = steps.filter(({ id }) => states[id] === "needs-review").length;
+  return `${done} of ${steps.length} tested or accepted${again ? ` · ${again} to review` : ""}`;
 }
 
 export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
   const { node, steps, expanded, onToggle, selectedStep, onSelectStep } = data;
   const { stepComments, nodeComments, change, stepChanges = {} } = data;
   const { stepStates = {} } = data;
-  const states = Object.values(stepStates);
   const border = change
     ? `border-2 ${CHANGES[change].border}`
     : "border border-control";
@@ -75,8 +80,8 @@ export function PlanNodeCard({ data, selected }: NodeProps<PlanFlowNode>) {
           <div className="truncate font-semibold" title={node.title}>
             {node.title}
           </div>
-          <div className="text-sm text-muted">
-            {NODE_LABELS[node.type]} · {progress(steps.length, states)}
+          <div className="line-clamp-2 text-sm text-muted">
+            {NODE_LABELS[node.type]} · {progress(steps, stepStates)}
           </div>
         </div>
         <ChangeLabel change={change} />

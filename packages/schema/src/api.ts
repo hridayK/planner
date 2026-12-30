@@ -48,9 +48,37 @@ export const requests = {
   /** The ID comes from a repository that was connected on another computer. */
   newProject: z.strictObject({ name: words, id: z.uuid().optional() }),
   folder: z.strictObject({ folder: words }),
+  // proof.SAVE.1
+  testResults: z.strictObject({
+    /** The repository that the tests ran in. */
+    folder: words,
+    reports: z
+      .array(
+        z.strictObject({
+          /** When the report was written, so after its tests ran. */
+          writtenAt: z.iso.datetime(),
+          tests: z.array(
+            z.strictObject({
+              name: z.string(),
+              outcome: z.enum(["passed", "failed", "skipped"]),
+              ids: z.array(z.string()),
+            }),
+          ),
+        }),
+      )
+      .min(1),
+  }),
   accept: z.strictObject({ step: words, fingerprints: z.array(z.string()) }),
   newTerm: termSchema,
   editTerm: z.strictObject({ version, entry: termSchema }),
+};
+
+export type RanTests = z.infer<typeof requests.testResults>;
+/** Which steps had their test results saved. */
+export type SavedResults = {
+  saved: string[];
+  /** Steps whose code changed after the tests ran, so nothing was saved. */
+  changed: string[];
 };
 
 export type ChatAnswer = z.infer<typeof requests.chatAnswer>;

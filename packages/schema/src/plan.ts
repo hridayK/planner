@@ -36,11 +36,19 @@ export const stepIdSchema = z
   .string()
   .regex(STEP_ID_PATTERN, 'A step ID must look like "notifications.ACCESS.1".');
 
+// proof.NOTE.1, proof.NOTE.3
+/** How a step is tested. Plans from before this have none, and stay valid. */
+export const testNoteSchema = z.strictObject({
+  how: z.string().trim().min(1, "A test note cannot be empty."),
+  by: z.enum(["test", "person"]),
+});
+
 const stepSchema = z.strictObject({
   id: stepIdSchema,
   nodeId: z.string().nullable(),
   text: z.string(),
   retired: z.boolean(),
+  test: testNoteSchema.optional(),
 });
 
 const decisionSchema = z.strictObject({
@@ -76,6 +84,7 @@ export type NodeType = (typeof NODE_TYPES)[number];
 export type PlanNode = Plan["nodes"][number];
 export type PlanLink = Plan["links"][number];
 export type PlanStep = Plan["steps"][number];
+export type TestNote = z.infer<typeof testNoteSchema>;
 export type Decision = Plan["decisions"][number];
 
 export type PlanError = { path: string; message: string };

@@ -23,7 +23,22 @@ const changes: [string, (plan: Plan) => Plan][] = [
   ["add a step", (p) => edits.addStep(p, "api", "ACCESS", "Log each call.")],
   ["edit a step", (p) => edits.updateStep(p, "notifications.QUEUE.1", "New")],
   ["retire a step", (p) => edits.retireStep(p, "notifications.QUEUE.2")],
+  [
+    "write a test note",
+    (p) => edits.updateTestNote(p, "notifications.QUEUE.1", { how: "Try it" }),
+  ],
 ];
+
+test("proof.NOTE.1: a test note can be written, changed and taken away again", () => {
+  const id = "notifications.QUEUE.1";
+  const noteOf = (now: Plan) => now.steps.find((step) => step.id === id)?.test;
+  const written = edits.updateTestNote(plan, id, { how: " Try it " });
+  expect(noteOf(written)).toEqual({ how: "Try it", by: "test" });
+  const byPerson = edits.updateTestNote(written, id, { by: "person" });
+  expect(noteOf(byPerson)).toEqual({ how: "Try it", by: "person" });
+  // Then the plan is the same as before, so nothing has to be approved again.
+  expect(edits.updateTestNote(byPerson, id, { how: " " })).toStrictEqual(plan);
+});
 
 test.each(changes)(
   "canvas.EDIT.1: %s gives a valid plan and can be undone and redone",

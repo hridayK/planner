@@ -5,6 +5,7 @@ import {
   planShape,
   STEP_ID_PATTERN,
   stepIdSchema,
+  testNoteSchema,
 } from "./plan.ts";
 
 /** A bigger plan is hard to review in one sitting. */
@@ -35,6 +36,12 @@ export const proposalShape = {
         id: stepIdSchema,
         nodeId: z.string(),
         text: words,
+        // proof.NOTE.1
+        test: testNoteSchema
+          .optional()
+          .describe(
+            'How this step is tested. "how" says what to do and what should happen. "by" is "test" for an automatic test, or "person" when a person has to try it.',
+          ),
       }),
     )
     .describe(
@@ -49,8 +56,10 @@ export type Proposal = z.infer<z.ZodObject<typeof proposalShape>>;
 /** A plan the way an agent sends it back, without what the server fills in. */
 export function asProposal(plan: Plan): Proposal {
   const { title, summary, nodes, links, decisions } = plan;
-  const steps = plan.steps.flatMap(({ id, nodeId, text, retired }) =>
-    retired || nodeId === null ? [] : [{ id, nodeId, text }],
+  const steps = plan.steps.flatMap(({ id, nodeId, text, retired, test }) =>
+    retired || nodeId === null
+      ? []
+      : [{ id, nodeId, text, ...(test && { test }) }],
   );
   return { title, summary, nodes, links, steps, decisions };
 }

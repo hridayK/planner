@@ -1,4 +1,4 @@
-import type { Plan } from "./plan.ts";
+import type { Plan, PlanStep } from "./plan.ts";
 
 export const STEP_STATES = [
   "planned",
@@ -41,12 +41,23 @@ export type CodePlace = {
   code: string;
 };
 
+/** One test that names a step, and how it went. */
+export type StepTest = {
+  name: string;
+  outcome: "passed" | "failed" | "skipped";
+};
+
 export type StepTrace = {
   state: StepState;
   /** The code as it is now, to accept exactly what was seen. */
   fingerprints: string[];
   places: CodePlace[];
-  tests: { name: string; outcome: "passed" | "failed" | "skipped" }[];
+  tests: StepTest[];
+  // proof.SHOW.2
+  /** When these results were saved, or null when a report file has them. */
+  savedAt: string | null;
+  /** True when these results are about other code, so they do not count. */
+  outdated: boolean;
   /** Whether there is code that a person can accept. */
   canAccept: boolean;
 };
@@ -63,6 +74,11 @@ export type PlanTrace = {
   /** What could not be read, in words for a person. */
   problem: string | null;
 };
+
+// proof.VIEW.3, proof.SHOW.1
+/** A step that a person tests is only done when a person accepted it. */
+export const isDone = (step: PlanStep, state: StepState | undefined) =>
+  state === "accepted" || (state === "tested" && step.test?.by !== "person");
 
 /** Steps that are still part of the work. */
 export const activeSteps = (plan: Plan) =>

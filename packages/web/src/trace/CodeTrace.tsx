@@ -2,6 +2,7 @@ import type { PlanTrace, StepTrace } from "@planner/schema";
 import { Button } from "../ui.tsx";
 import { editorLink, inOrder, isHere, useCodeEditor } from "./codeEditor.ts";
 import { StateLabel } from "./StateLabel.tsx";
+import { TestList } from "./TestList.tsx";
 
 const HELP: Record<StepTrace["state"], string> = {
   planned: "No code names this step yet.",
@@ -47,24 +48,7 @@ export function CodeTrace({
           </pre>
         </div>
       ))}
-      {trace.tests.length > 0 && (
-        <ul className="space-y-1">
-          {trace.tests.map(({ name, outcome }, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: two tests can have the same name
-            <li key={index}>
-              <span className="font-medium">
-                {outcome === "passed"
-                  ? "Passed"
-                  : outcome === "failed"
-                    ? "Failed"
-                    : "Skipped"}
-                :
-              </span>{" "}
-              {name}
-            </li>
-          ))}
-        </ul>
-      )}
+      <TestList trace={trace} />
       {trace.canAccept && <Button onClick={onAccept}>Accept this code</Button>}
     </section>
   );

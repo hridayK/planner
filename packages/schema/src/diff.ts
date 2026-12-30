@@ -1,4 +1,10 @@
-import type { Plan, PlanStep } from "./plan.ts";
+import type { Plan, PlanStep, TestNote } from "./plan.ts";
+
+/** Who tests a step, in words for a person. */
+export const TESTED_BY: Record<TestNote["by"], string> = {
+  test: "An automatic test",
+  person: "A person",
+};
 
 export type Change = "added" | "removed" | "changed";
 export type FieldChange = { name: string; before: string; after: string };
@@ -47,7 +53,13 @@ function describe(plan: Plan): Record<ItemChange["kind"], Described[]> {
       .map((step) => ({
         id: step.id,
         label: step.text,
-        fields: { Text: step.text, Node: step.nodeId ?? "" },
+        // proof.NOTE.2
+        fields: {
+          Text: step.text,
+          Node: step.nodeId ?? "",
+          "How to test it": step.test?.how ?? "",
+          "Tested by": step.test ? TESTED_BY[step.test.by] : "",
+        },
       })),
     decision: plan.decisions.map((decision) => ({
       id: decision.id,

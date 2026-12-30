@@ -3,6 +3,7 @@ import {
   activeSteps,
   type Plan,
   type StepState,
+  type StepTest,
   verifySignature,
 } from "@planner/schema";
 import { type Acceptance, keyName, type Reader, readKey } from "./files.ts";
@@ -21,7 +22,7 @@ export type StepReport = {
 };
 
 /** Comments outside of tests, which say where a step is built. */
-const isCode = (reference: Reference) =>
+export const isCode = (reference: Reference) =>
   reference.kind === "comment" && !reference.isTest;
 
 export const fingerprintsOf = (references: Reference[]) =>
@@ -30,6 +31,54 @@ export const fingerprintsOf = (references: Reference[]) =>
     .map(({ block }) => block?.fingerprint ?? "")
     .filter(Boolean)
     .sort();
+
+export type StepResults = {
+  /** What counts for the state of the step. */
+  counted: TestResult[];
+  /** What to show, also when it does not count. */
+  shown: StepTest[];
+  savedAt: string | null;
+  outdated: boolean;
+};
+type Saved = {
+  tests: StepTest[];
+  fingerprints: string[];
+  ranAt: Date;
+  savedAt: Date;
+};
+
+// proof.STATE.1, proof.STATE.2, proof.STATE.3
+/** Chooses between the saved results of a step and those in report files. */
+export function resultsOf(
+  id: string,
+  references: Reference[],
+  saved: Saved | undefined,
+  inFiles: (TestResult & { ranAt: Date })[],
+): StepResults {
+  const files = inFiles.filter(({ ids }) => ids.includes(id));
+  const oldest = Math.min(...files.map(({ ranAt }) => ranAt.getTime()));
+  const newer = files.length > 0 && (!saved || oldest > saved.ranAt.getTime());
+  if (newer || !saved) {
+    return {
+      counted: files.map((test) => ({ ...test, ids: [id] })),
+      shown: files,
+      savedAt: null,
+      outdated: false,
+    };
+  }
+  // Older report files are not used in place of saved results that no longer
+  // count, because they are about even older code.
+  const mine = references.filter((reference) => reference.id === id);
+  const counts =
+    mine.some(({ kind }) => kind === "test") &&
+    fingerprintsOf(mine).join() === saved.fingerprints.join();
+  return {
+    counted: counts ? saved.tests.map((test) => ({ ...test, ids: [id] })) : [],
+    shown: saved.tests,
+    savedAt: saved.savedAt.toISOString(),
+    outdated: !counts,
+  };
+}
 
 // trace.STATE.1
 /** Works out how far each step of a plan is. */

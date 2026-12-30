@@ -10,6 +10,7 @@
     "./backup": "./src/backup.ts",
     "./check": "./src/trace/check.ts",
     "./git": "./src/trace/git.ts",
+    "./junit": "./src/trace/junit.ts",
     "./start": "./src/start.ts"
   },
   "scripts": {

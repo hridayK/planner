@@ -1,4 +1,4 @@
-import type { Plan } from "@planner/schema";
+import type { Plan, StepTest } from "@planner/schema";
 import { sql } from "drizzle-orm";
 import {
   bigserial,
@@ -216,6 +216,24 @@ export const work = pgTable(
       sql`(${table.planId} IS NULL) = (${table.commit} IS NOT NULL AND ${table.reason} IS NOT NULL)`,
     ),
   ],
+);
+
+// proof.KEEP.1, proof.KEEP.2
+/** The newest test results of each step, and the code that they are about. */
+export const testResults = pgTable(
+  "test_results",
+  {
+    projectId: uuid()
+      .notNull()
+      .references(() => projects.id),
+    step: text().notNull(),
+    tests: json().$type<StepTest[]>().notNull(),
+    fingerprints: json().$type<string[]>().notNull(),
+    /** When the report was written. */
+    ranAt: timestamp({ withTimezone: true }).notNull(),
+    savedAt: createdAt(),
+  },
+  (table) => [primaryKey({ columns: [table.projectId, table.step] })],
 );
 
 // glossary.TERM.1
