@@ -52,6 +52,7 @@ import {
   tracePlan,
 } from "./repository.ts";
 import type { Signer } from "./signing.ts";
+import { saveResults } from "./testResults.ts";
 import { mayEdit } from "./work.ts";
 
 async function read<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
@@ -140,6 +141,12 @@ export function createApp({ db, personId, hosts, secret, signer }: AppOptions) {
   app.put("/api/local/projects/:id/folder", async (c) => {
     const { folder } = await read(c, requests.folder);
     return c.json(await connectFolder(db, person, idOf(c, "project"), folder));
+  });
+
+  // proof.SAVE.5
+  app.put("/api/local/projects/:id/tests", async (c) => {
+    const ran = await read(c, requests.testResults);
+    return c.json(await saveResults(db, person, idOf(c, "project"), ran));
   });
 
   // agent.CHAT.1

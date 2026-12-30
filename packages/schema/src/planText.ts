@@ -1,3 +1,4 @@
+import { TESTED_BY } from "./diff.ts";
 import type { NodeType, Plan } from "./plan.ts";
 
 /** What people call each type of node. */
@@ -25,6 +26,11 @@ export function planText(plan: Plan): string {
     for (const step of plan.steps) {
       if (step.nodeId === node.id && !step.retired) {
         lines.push(`   - ${step.id}: ${step.text}`);
+        // proof.NOTE.2
+        if (step.test) {
+          const by = TESTED_BY[step.test.by].toLowerCase();
+          lines.push(`     How to test it (${by}): ${step.test.how}`);
+        }
       }
     }
   });

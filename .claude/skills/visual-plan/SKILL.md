@@ -56,6 +56,10 @@ other assumption as a decision.
    - **Steps** are single statements that a test can prove, such as "A failed
      message is tried again three times." Put each on the node that does it.
      Cover failures and permissions too.
+   - **Test notes** say how each step is tested, in its `test` field. Write one for
+     every step. `how` says what to do and what should happen, also when something
+     fails. `by` is `test` for an automatic test, or `person` when only a person
+     can judge it, such as how something looks.
    - **Decisions** give the reason and the options you rejected.
 3. If it is refused, fix every field that is named and send the whole plan
    again.
@@ -99,16 +103,22 @@ planner, or in the form of `approve_in_chat`:
 Build what the plan says. For every step:
 
 - Put its ID in a comment above the main code that does it.
-- Put its ID in the name of at least one test that proves it.
+- Put its ID in the name of at least one test that proves it. Build the test from
+  the test note of the step, so that it covers all that the note says.
 
 ```ts
 // notifications.RETRY.1
 export async function sendWithRetry(message: Message) {
 ```
 
-Before you say it is done, run the tests and call `get_plan`. Every step should
-be at least `tagged`, and `tested` when the project saves a test report. Name
-any step that is not, and why. Only the person can accept a step.
+Before you say it is done:
+
+1. Run the tests, and let them write a JUnit report. Most test tools can.
+2. Run `planner tests <report>` with every report file. It saves the results in the
+   planner. When it names steps whose code changed since, run the tests again.
+3. Call `get_plan`. Every step with an automatic test should be `tested`. Name any
+   step that is not, and why. Also name the steps that the person has to try, with
+   what to do. Only the person can accept a step.
 
 If something turns out different from the plan, stop and propose a new revision.
 It blocks edits until it is approved.

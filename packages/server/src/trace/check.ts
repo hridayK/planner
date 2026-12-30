@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { PRODUCT_NAME, type StepState } from "@planner/schema";
 import {
@@ -65,18 +65,20 @@ export async function readProjectFile(reader: Reader) {
 
 /** Reads the reports that are there. A missing one means no tests ran yet. */
 export async function readReports(root: string, paths: string[]) {
-  const tests: TestResult[] = [];
+  const tests: (TestResult & { ranAt: Date })[] = [];
   let found = 0;
   for (const path of paths) {
     let text: string;
+    let ranAt: Date;
     try {
+      ranAt = (await stat(resolve(root, path))).mtime;
       text = await readFile(resolve(root, path), "utf8");
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") continue;
       throw error;
     }
     found += 1;
-    tests.push(...readReport(text));
+    for (const test of readReport(text)) tests.push({ ...test, ranAt });
   }
   return { tests, hasReport: found > 0 };
 }

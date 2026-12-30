@@ -23,7 +23,7 @@ import { conflict, forbidden, notFound, Problem } from "./problem.ts";
 import { getProject } from "./projects.ts";
 import { findPlan } from "./removal.ts";
 import type { Signer } from "./signing.ts";
-import { repositories, signingKeys } from "./tables.ts";
+import { repositories, signingKeys, testResults } from "./tables.ts";
 import { PROJECT_FILE, readProjectFile, readReports } from "./trace/check.ts";
 import {
   isReserved,
@@ -40,7 +40,13 @@ import {
 } from "./trace/files.ts";
 import { visibilityOf } from "./trace/git.ts";
 import { type Reference, scanReferences } from "./trace/scan.ts";
-import { isAcceptance, stepReports } from "./trace/states.ts";
+import {
+  isAcceptance,
+  resultsOf,
+  type StepReport,
+  type StepResults,
+  stepReports,
+} from "./trace/states.ts";
 
 // trace.EXPORT.1
 /** Remembers where the repository of a project is on this computer. */
@@ -77,7 +83,7 @@ async function folderOf(db: Database, projectId: string) {
 }
 
 /** Makes sure the folder still holds this project, before using it. */
-async function openFolder(db: Database, projectId: string) {
+export async function openFolder(db: Database, projectId: string) {
   const folder = await folderOf(db, projectId);
   if (!folder) return null;
   const settings = await readProjectFile(readerOf(folder)).catch(() => null);
@@ -194,19 +200,34 @@ async function readTrace(db: Database, planId: string) {
   const { projectId, feature } = await findPlan(db, planId);
   const approved = await approvedRevision(db, planId);
   const at = await openFolder(db, projectId);
-  if (!approved || !at) return { approved, at, reports: [] };
+  const none: (StepReport & { results: StepResults })[] = [];
+  if (!approved || !at) return { approved, at, reports: none };
   const reader = readerOf(at.folder);
-  const [references, { tests }, all, keys] = await Promise.all([
+  const [references, { tests }, all, keys, rows] = await Promise.all([
     scanReferences(at.folder, [feature]),
     readReports(at.folder, at.settings.testReports),
     readAccepted(reader, feature),
     knownKeys(db),
+    db.select().from(testResults).where(eq(testResults.projectId, projectId)),
   ]);
   const valid = await Promise.all(
     all.map((one) => isAcceptance(approved.plan, one, keys)),
   );
   const accepted = all.filter((_, index) => valid[index]);
-  const reports = stepReports(approved.plan, references, tests, accepted);
+  const saved = new Map(rows.map((row) => [row.step, row]));
+  const results = activeSteps(approved.plan).map(({ id }) =>
+    resultsOf(id, references, saved.get(id), tests),
+  );
+  const counted = results.flatMap((one) => one.counted);
+  const reports = stepReports(
+    approved.plan,
+    references,
+    counted,
+    accepted,
+  ).flatMap((report, index) => {
+    const mine = results[index]; // Both have one for every active step.
+    return mine ? [{ ...report, results: mine }] : [];
+  });
   return { approved, at, reports };
 }
 
@@ -235,7 +256,12 @@ export async function tracePlan(
           places: await Promise.all(
             references.map((reference) => placeOf(folder, reference)),
           ),
-          tests: step.tests.map(({ name, outcome }) => ({ name, outcome })),
+          tests: step.results.shown.map(({ name, outcome }) => ({
+            name,
+            outcome,
+          })),
+          savedAt: step.results.savedAt,
+          outdated: step.results.outdated,
         },
       ]),
     );

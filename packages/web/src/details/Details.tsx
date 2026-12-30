@@ -5,6 +5,8 @@ import {
   type Plan,
   type PlanTrace,
   type RevisionSummary,
+  TESTED_BY,
+  type TestNote,
   type Thread,
 } from "@planner/schema";
 import {
@@ -21,6 +23,7 @@ import {
   updateLink,
   updateNode,
   updateStep,
+  updateTestNote,
 } from "../edit/edits.ts";
 import { Explained } from "../glossary/Explained.tsx";
 import { newId } from "../newId.ts";
@@ -192,6 +195,30 @@ function Content({
               multiline
               onCommit={(text) => onEdit((p) => updateStep(p, step.id, text))}
             />
+            {/* proof.NOTE.1 */}
+            <Field
+              label="How to test it"
+              value={step.test?.how ?? ""}
+              multiline
+              onCommit={(how) =>
+                onEdit((p) => updateTestNote(p, step.id, { how }))
+              }
+            />
+            {step.test && (
+              <Choice
+                label="Tested by"
+                value={step.test.by}
+                options={Object.entries(TESTED_BY).map(([value, label]) => ({
+                  value,
+                  label,
+                }))}
+                onChange={(by) =>
+                  onEdit((p) =>
+                    updateTestNote(p, step.id, { by: by as TestNote["by"] }),
+                  )
+                }
+              />
+            )}
             <Button onClick={() => onEdit((p) => retireStep(p, step.id))}>
               Retire step
             </Button>

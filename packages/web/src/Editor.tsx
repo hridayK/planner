@@ -51,6 +51,7 @@ import { type SideTab, SideTabs } from "./SideTabs.tsx";
 import { ShortcutList } from "./shortcuts/ShortcutList.tsx";
 import { useShortcuts } from "./shortcuts/shortcuts.ts";
 import type { Target } from "./target.ts";
+import { TestPlan } from "./testPlan/TestPlan.tsx";
 import { ThemePicker } from "./theme/ThemePicker.tsx";
 import {
   codeToOpen,
@@ -117,7 +118,7 @@ export function Editor({ view, onReload }: EditorProps) {
   const saving = useSyncExternalStore(saver.subscribe, () => saver.status);
   const [problem, setProblem] = useState<string | null>(null);
   const versions = useVersions();
-  const [drawing, setDrawing] = useState<"graph" | "text">("graph");
+  const [drawing, setDrawing] = useState<"graph" | "text" | "tests">("graph");
   const mode = versions ? "compare" : drawing;
   function setMode(next: typeof mode) {
     if (next !== "compare") {
@@ -413,6 +414,10 @@ export function Editor({ view, onReload }: EditorProps) {
                 Show text
               </MenuItem>
             )}
+            {/* proof.VIEW.1 */}
+            {mode !== "tests" && (
+              <MenuItem onClick={() => setMode("tests")}>Test plan</MenuItem>
+            )}
             {mode !== "compare" && newest && (
               <MenuItem shortcut="compare" onClick={() => setMode("compare")}>
                 Compare
@@ -442,7 +447,7 @@ export function Editor({ view, onReload }: EditorProps) {
         {/* toolbar.BAR.3 */}
         {mode !== "graph" && (
           <Button
-            shortcut={mode === "text" ? "text" : "compare"}
+            {...(mode !== "tests" && { shortcut: mode })}
             onClick={() => setMode("graph")}
           >
             Show graph
@@ -549,6 +554,17 @@ export function Editor({ view, onReload }: EditorProps) {
             chosen={versions}
             revisions={view.revisions}
             draft={view.changed ? plan : null}
+          />
+        </GlossaryProvider>
+      ) : mode === "tests" ? (
+        <GlossaryProvider terms={terms}>
+          <TestPlan
+            plan={plan}
+            trace={trace}
+            onSelect={(id) => {
+              setDrawing("graph");
+              goTo({ kind: "step", id });
+            }}
           />
         </GlossaryProvider>
       ) : mode === "text" ? (

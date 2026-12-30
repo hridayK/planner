@@ -37,6 +37,20 @@ test("agent.SKILL.3: changes can be asked for in the chat, but a message approve
   expect(words).toContain("An ordinary chat message never approves a plan");
 });
 
+test("proof.SKILL.1: the skill and the README say to save the test results", () => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  expect(readme).toContain("planner tests reports/junit.xml");
+  const build = words.slice(words.indexOf("Before you say it is done"));
+  expect(build).toMatch(/Run the tests.*`planner tests <report>`.*`get_plan`/);
+});
+
+test("proof.SKILL.2: the skill asks for a test note on every step, and tests built from it", () => {
+  expect(words).toMatch(
+    /\*\*Test notes\*\*.*Write one for every step.*also when something fails/,
+  );
+  expect(words).toContain("Build the test from the test note of the step");
+});
+
 /** Files, commands and tools that only Claude Code has. */
 const ONLY_CLAUDE = /claude|\.mcp\.json|\/mcp\b|settings\.local|PreToolUse/i;
 

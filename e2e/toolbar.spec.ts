@@ -165,7 +165,7 @@ test("toolbar.MENU.1: the menu has named groups and closes on Escape or a click 
   await open(page);
   const group = (name: string) => page.getByRole("region", { name });
   await openMenu(page);
-  await expect(group("View").getByRole("button")).toHaveCount(2);
+  await expect(group("View").getByRole("button")).toHaveCount(3);
   await expect(group("Plan").getByRole("button")).toHaveText(["ExportE"]);
   await expect(group("Theme").getByRole("combobox")).toBeVisible();
   await page.keyboard.press("Escape");

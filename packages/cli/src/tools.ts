@@ -43,6 +43,7 @@ const shipped = (file: string) =>
 const plain = (text: string | null) => text?.replaceAll("\r\n", "\n");
 
 // agent.SKILL.1, agent.SKILL.2, agent.SKILL.3, agent.SKILL.4, agent.SKILL.5
+// proof.SKILL.1, proof.SKILL.2
 // The rules are in this file, and tests/skill.test.ts proves them.
 /**
  * The skill in the folder where a tool looks. When the repository already has it
