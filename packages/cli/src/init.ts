@@ -4,7 +4,7 @@ import { PRODUCT_NAME } from "@planner/schema/product";
 import { dataFolder, findRunning } from "@planner/server";
 import { planCommitCheck } from "./commit.ts";
 import { ask } from "./local.ts";
-import { git, PROJECT_FILE, projectIn, readIfThere } from "./repository.ts";
+import { git, PROJECT_FILE, projectIn, readSetting } from "./repository.ts";
 import { type ToolId, tools } from "./tools.ts";
 
 type Project = { id: string; name: string };
@@ -65,9 +65,8 @@ export async function init(
   const root = resolve(top);
   const chosen = [...new Set(options.for ?? ["claude" as const])];
 
-  const project = await readIfThere(join(root, PROJECT_FILE));
-  const known = project ? projectIn(project) : null;
-  const running = await findRunning(dataFolder());
+  const project = await readSetting(root, PROJECT_FILE);
+  const known = project === null ? null : projectIn(project);
   // By name, because two tools can need the same file.
   const next = new Map<string, { before: string | null; after: string }>();
   const notes = new Set<string>();
@@ -80,6 +79,7 @@ export async function init(
   }
   const commit = options.commitCheck ? await planCommitCheck(root) : null;
 
+  const running = await findRunning(dataFolder());
   const id = await findProject(known, root, options.project);
   // Approved plans are saved there from now on.
   if (running) await ask("PUT", `/projects/${id}/folder`, { folder: root });
@@ -91,7 +91,9 @@ export async function init(
       return;
     }
     await mkdir(dirname(join(root, file)), { recursive: true });
-    await writeFile(join(root, file), after);
+    await writeFile(join(root, file), after, {
+      flag: before === null ? "wx" : "w",
+    });
     said.push(`${before === null ? "Added  " : "Changed"}  ${file}`);
   };
   await write(

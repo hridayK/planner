@@ -52,7 +52,7 @@ test("agent.LOCAL.2, agent.CONNECT.6: there is no --lan option and no token comm
   expect((await run("--help")).stdout).not.toMatch(/token|sign in/i);
 });
 
-test("agent.INIT.1, agent.HOOK.1: a new repository starts without edits allowed", async () => {
+test("agent.INIT.1, agent.HOOK.1, agent.CODEX.1, agent.GUARD.1: a new repository starts without edits allowed", async () => {
   const repository = join(folder, "shop");
   await promisify(execFile)("git", ["init", "-q", repository]);
   const { stdout } = await run("init", repository);
@@ -67,6 +67,55 @@ test("agent.INIT.1, agent.HOOK.1: a new repository starts without edits allowed"
   const answer = JSON.parse((await hook).stdout).hookSpecificOutput;
   expect(answer.permissionDecision).toBe("deny");
   expect(answer.permissionDecisionReason).toContain("no approved plan");
+
+  const codex = run("hook", "codex");
+  codex.child.stdin?.end(
+    JSON.stringify({
+      cwd: repository,
+      tool_name: "apply_patch",
+      tool_input: {
+        command: "*** Begin Patch\n*** Add File: a.ts\n+new\n*** End Patch",
+      },
+    }),
+  );
+  const decision = JSON.parse((await codex).stdout).hookSpecificOutput;
+  expect(decision).toEqual(answer);
+  expect(decision.permissionDecisionReason).toContain("start_plan");
+});
+
+test("agent.CODEX.3: init --for codex installs just the project files, then explains both trust decisions", async () => {
+  const repository = join(folder, "codex-only");
+  await promisify(execFile)("git", ["init", "-q", repository]);
+  const { stdout } = await run("init", "--for", "codex", repository);
+  expect(stdout).toMatch(
+    /does nothing until[\s\S]+trust the project[\s\S]+\/hooks/,
+  );
+  expect(stdout).not.toContain(".claude");
+  for (const file of [
+    ".mcp.json",
+    ".claude/settings.local.json",
+    ".claude/skills/visual-plan/SKILL.md",
+  ]) {
+    await expect(readFile(join(repository, file))).rejects.toMatchObject({
+      code: "ENOENT",
+    });
+  }
+  const config = await readFile(join(repository, ".codex/config.toml"), "utf8");
+  expect(config).toBe(
+    '[mcp_servers.planner]\ncommand = "planner"\nargs = ["mcp"]\n',
+  );
+  const hook = await readFile(join(repository, ".codex/hooks.json"), "utf8");
+  expect(hook).toBe((await run("hook", "codex", "--config")).stdout);
+  expect(hook).not.toContain(folder);
+  const again = await run("init", repository, "--for", "codex");
+  expect(again.stdout.match(/^Kept/gm)).toHaveLength(4);
+  expect(again.stdout).not.toMatch(/Added|Changed/);
+});
+
+test("agent.CODEX.2: --config prints the hook used by init", async () => {
+  const { stdout } = await run("hook", "codex", "--config");
+  const { codexGroup } = await import("./codex.ts");
+  expect(JSON.parse(stdout)).toEqual({ hooks: { PreToolUse: [codexGroup] } });
 });
 
 test("agent.CONNECT.1, agent.CODEX.4, agent.OPENCODE.3: a tool connects without a token, and never sees the secret or an old token", async () => {
