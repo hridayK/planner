@@ -1,9 +1,13 @@
-import { resolve } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 import { PRODUCT_NAME } from "@planner/schema/product";
 import { checkEdit, refusal } from "./editCheck.ts";
 import { filesInPatch } from "./patch.ts";
 
-type ToolCall = { cwd?: unknown; tool_input?: { command?: unknown } };
+type ToolCall = {
+  tool_name?: unknown;
+  cwd?: unknown;
+  tool_input?: { command?: unknown };
+};
 
 /**
  * What Codex reads as a refusal. It is plain ASCII, because PowerShell can
@@ -36,7 +40,12 @@ export async function beforePatch(input: string): Promise<string | null> {
   }
   const patch = call?.tool_input?.command;
   const files = typeof patch === "string" ? filesInPatch(patch) : null;
-  if (!files || typeof call?.cwd !== "string") {
+  if (
+    !files ||
+    typeof call?.cwd !== "string" ||
+    !isAbsolute(call.cwd) ||
+    (call.tool_name !== undefined && call.tool_name !== "apply_patch")
+  ) {
     return deny(
       "The patch could not be read, so it is not known which files it changes. Send it again as one plain patch.",
     );
@@ -66,3 +75,5 @@ export const codexHook = {
   onFailure: "block",
   statusMessage: "Checking for an approved plan",
 };
+
+export const codexGroup = { matcher: "apply_patch", hooks: [codexHook] };

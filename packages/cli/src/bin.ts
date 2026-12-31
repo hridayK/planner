@@ -181,8 +181,18 @@ hook
 hook
   .command("codex")
   .description("Decide on a patch by Codex, given on standard input.")
-  .action(async () => {
-    const { beforePatch } = await import("./codex.ts");
+  .option(
+    "--config",
+    "Print the Codex hook configuration without reading a patch.",
+  )
+  .action(async ({ config }: { config?: boolean }) => {
+    const { beforePatch, codexGroup } = await import("./codex.ts");
+    if (config) {
+      console.log(
+        JSON.stringify({ hooks: { PreToolUse: [codexGroup] } }, null, 2),
+      );
+      return;
+    }
     const answer = await beforePatch(await text(process.stdin));
     if (answer) console.log(answer);
   });

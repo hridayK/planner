@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { PRODUCT_NAME } from "@planner/schema/product";
-import { codexHook } from "./codex.ts";
+import { codexGroup } from "./codex.ts";
 import { readIfThere } from "./repository.ts";
 import {
   editJson,
@@ -196,7 +196,6 @@ const codex: Tool = {
       readIfThere(join(root, hooks)),
       skillFile(root, ".agents"),
     ]);
-    const group = { matcher: "apply_patch", hooks: [codexHook] };
     const isOurs = ({ command }: { command?: unknown }) =>
       String(command).startsWith(`${PRODUCT_NAME} hook codex`);
     return [
@@ -214,7 +213,7 @@ const codex: Tool = {
         part: "hook",
         file: hooks,
         before: hook,
-        edit: () => editJson(hook, hooks, withHook(group, isOurs)),
+        edit: () => editJson(hook, hooks, withHook(codexGroup, isOurs)),
       },
       skill,
     ];

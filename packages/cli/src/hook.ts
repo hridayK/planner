@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { checkEdit } from "./editCheck.ts";
 
 type ToolCall = {
@@ -28,7 +29,8 @@ export async function preEdit(input: string) {
   let path: string | undefined;
   try {
     const { tool_input, cwd }: ToolCall = JSON.parse(input);
-    path = tool_input?.file_path ?? tool_input?.notebook_path ?? cwd;
+    const file = tool_input?.file_path ?? tool_input?.notebook_path;
+    path = file ? resolve(cwd ?? process.cwd(), file) : cwd;
   } catch {
     return ask("The edit could not be read.");
   }

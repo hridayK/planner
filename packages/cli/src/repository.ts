@@ -37,7 +37,12 @@ export async function findRepository(path: string) {
   let folder = resolve(path);
   for (;;) {
     const text = await readIfThere(join(folder, PROJECT_FILE)).catch(
-      () => null,
+      (error) => {
+        // The search may start at a file. An unreadable project is different
+        // from an absent one, so never fall through to a parent in that case.
+        if (error.code === "ENOTDIR") return null;
+        throw error;
+      },
     );
     if (text !== null) return { root: folder, projectId: projectIn(text) };
     const parent = dirname(folder);

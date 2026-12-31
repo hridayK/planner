@@ -246,7 +246,7 @@ itself. The job uses Node 26 from this step on.
 | Problem | What to do |
 | --- | --- |
 | Your coding tool has no `planner` tools | Run `planner doctor` in your repository, fix what it names, then start a new session. In Claude Code you can also connect again with `/mcp` |
-| Codex edits without a plan | Type `/hooks` in Codex and trust the planner hook. Codex asks again when the hook changes |
+| Codex edits without a plan | Compare `.codex/hooks.json` with `planner hook codex --config`, then use `/hooks` in Codex to review and trust the planner hook. Codex asks again when the hook changes |
 | Every edit is refused because the `planner` command was not found | Put `planner` in your `PATH`, as in step 2, and start the coding tool from a new terminal |
 | A `planner` tool says that the planner is not running | Run `pnpm start` and ask again. You do not need to connect again |
 | Every edit asks for permission, because the planner is not running | Run `pnpm start` |

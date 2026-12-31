@@ -1,6 +1,5 @@
-const FILE = /^\*\*\* (?:Add File|Update File|Delete File|Move to): *(.*)$/;
-const OTHER =
-  /^\*\*\* (?:Begin Patch|End Patch|End of File|Environment ID:.*)$/;
+const FILE = /^\*\*\* (Add File|Update File|Delete File|Move to): *(.*)$/;
+const OTHER = /^\*\*\* (?:End of File|Environment ID:.*)$/;
 
 // agent.GUARD.2, agent.CODEX.2
 /**
@@ -9,16 +8,32 @@ const OTHER =
  * the patch cannot be read, so nobody can say which files it changes.
  */
 export function filesInPatch(patch: string): string[] | null {
-  const lines = patch.split(/\r?\n/);
-  const has = (marker: string) => lines.some((line) => line.trim() === marker);
-  if (!has("*** Begin Patch") || !has("*** End Patch")) return null;
+  const lines = patch.trim().split(/\r?\n/);
+  if (
+    lines.shift()?.trim() !== "*** Begin Patch" ||
+    lines.pop()?.trim() !== "*** End Patch"
+  )
+    return null;
   const files: string[] = [];
+  let canMove = false;
+  let needsBody = false;
   for (const line of lines) {
     // Both tools also accept a marker with spaces in front of it.
-    const file = line.trim().match(FILE)?.[1];
-    if (file) files.push(file);
-    // An instruction that is not known here could change any file.
-    else if (line.startsWith("*** ") && !OTHER.test(line.trim())) return null;
+    const header = line.trim();
+    const file = header.match(FILE);
+    if (file) {
+      const [, operation, path] = file;
+      if (!path || path.includes("\0")) return null;
+      // A marker in an indented context line can also be literal text.
+      if (!line.startsWith(" ") && needsBody) return null;
+      if (operation === "Move to" && !canMove && !line.startsWith(" "))
+        return null;
+      files.push(path);
+    } else if (line.startsWith("*** ") && !OTHER.test(header)) {
+      return null;
+    }
+    canMove = file?.[1] === "Update File";
+    needsBody = line === "@@" || line.startsWith("@@ ");
   }
-  return files.length > 0 ? files : null;
+  return files.length > 0 && !needsBody ? files : null;
 }
